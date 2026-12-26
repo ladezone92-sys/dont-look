@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#030303">
+<title>DON'T LOOK — V2</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030303;color:#eee;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif}
+#app{position:relative;width:100%;height:100%;max-width:560px;margin:auto;background:#030303;overflow:hidden}
+#grain{position:absolute;inset:0;pointer-events:none;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E")}
+#hud{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 18px);left:20px;right:20px;display:flex;justify-content:space-between;font-size:11px;letter-spacing:2px;color:#555}
+#scene{position:absolute;inset:0}
+#prompt{position:absolute;z-index:4;left:24px;right:24px;top:43%;transform:translateY(-50%);text-align:center;font-size:21px;line-height:1.45;min-height:70px}
+#sub{font-size:11px;color:#555;letter-spacing:1.5px;margin-top:12px}
+#orb{position:absolute;z-index:3;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 0 25px 7px rgba(255,255,255,.28);display:none;transform:translate(-50%,-50%);transition:left .28s,top .28s,transform .15s}
+#orb:before{content:"";position:absolute;inset:-12px;border:1px solid rgba(255,255,255,.18);border-radius:50%}
+#orb.wrong{transform:translate(-50%,-50%) scale(.75);opacity:.35}
+#touch{position:absolute;inset:0;z-index:2;border:0;background:transparent}
+#veil{position:absolute;inset:0;background:#fff;opacity:0;z-index:20;pointer-events:none;transition:opacity .08s}
+#start,#end{position:absolute;inset:0;z-index:30;background:#030303;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:35px}
+#end{display:none}
+h1{font-size:39px;font-weight:500;letter-spacing:8px;margin:0 0 14px}
+.lead{max-width:320px;color:#777;line-height:1.65}
+.btn{margin-top:24px;border:1px solid #444;border-radius:999px;background:#0d0d0d;color:#eee;padding:14px 30px;font-size:15px}
+.tiny{margin-top:18px;font-size:10px;color:#444;letter-spacing:1px}
+.stat{font-size:13px;color:#777;margin-top:15px}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="hud"><span id="lv">LEVEL 0</span><span id="pts">0</span></div>
+<div id="scene">
+  <div id="prompt"></div>
+  <div id="orb"></div>
+  <button id="touch" aria-label="Spielbereich"></button>
+</div>
+<div id="veil"></div><div id="grain"></div>
+<div id="start">
+  <h1>DON'T LOOK</h1>
+  <div class="lead">Ein kleines Spiel über Aufmerksamkeit.<br><br>Die Regeln ändern sich. Nicht alles wird dir gesagt.</div>
+  <button class="btn" id="go">BEGINNEN</button>
+  <div class="tiny">TON AN · KOPFHÖRER EMPFOHLEN</div>
+</div>
+<div id="end">
+  <h1>NOCHMAL?</h1>
+  <div class="stat" id="final"></div>
+  <button class="btn" id="again">NOCH EINMAL</button>
+</div>
+</div>
+<script>
+const $=s=>document.querySelector(s), orb=$('#orb'), prompt=$('#prompt'), lv=$('#lv'), pts=$('#pts'), veil=$('#veil');
+let level=0,score=0,phase='idle',timer,startedAt,ctx,misses=0;
+function audio(f=440,d=.08){try{ctx ||= new (AudioContext||webkitAudioContext)();let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type='sine';g.gain.value=.035;o.connect(g);g.connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+d);o.stop(ctx.currentTime+d)}catch(e){}}
+function text(t,s=''){prompt.innerHTML=t+(s?'<div id="sub">'+s+'</div>':'')}
+function pos(){let r=$('#app').getBoundingClientRect();orb.style.left=(55+Math.random()*(r.width-110))+'px';orb.style.top=(100+Math.random()*(r.height-190))+'px'}
+function flash(){veil.style.opacity=.15;setTimeout(()=>veil.style.opacity=0,90)}
+function start(){score=0;level=0;misses=0;pts.textContent=0;$('#start').style.display='none';$('#end').style.display='none';audio(500,.1);text('Bereit?');setTimeout(next,900)}
+function next(){
+ clearTimeout(timer); level++;lv.textContent='LEVEL '+level;phase='look';orb.classList.remove('wrong');orb.style.display='block';pos();startedAt=performance.now();
+ const lines=[
+  ['Klick den Punkt.',''],
+  ['Warte.','Nicht sofort.'],
+  ['Findest du ihn wieder?',''],
+  ['Schau genau hin.','Er weiß nicht, dass du ihn beobachtest.'],
+  ['Jetzt NICHT tippen.',''],
+  ['Klick, wenn er verschwindet.',''],
+  ['Du hast ein Muster.','Ich auch.'],
+  ['Letzte Regel:','Es gibt keine letzte Regel.']
+ ];
+ let a=lines[Math.min(level-1,lines.length-1)]; text(a[0],a[1]);
+ if(level===5){setTimeout(()=>{if(phase==='look'){orb.style.display='none';phase='hidden';text('JETZT.','');audio(170,.18)}},900)}
+ else if(level===6){setTimeout(()=>{if(phase==='look'){orb.style.display='none';phase='hidden';text('ZU SPÄT.','') }},1200)}
+ else if(level>=7){setTimeout(()=>{if(phase==='look'){orb.style.display='none';phase='hidden';text('Schau weg.','Tippe irgendwo.') }},700)}
+}
+function hit(x,y){
+ if(phase==='hidden'){
+   score+=30;pts.textContent=score;audio(720,.09);flash();phase='done';text('Du hast nicht geschummelt.');setTimeout(next,850);return;
+ }
+ if(phase!=='look')return;
+ let r=orb.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,d=Math.hypot(x-cx,y-cy);
+ if(d<80){
+   let speed=Math.max(0,1600-(performance.now()-startedAt));score+=50+Math.floor(speed/40);pts.textContent=score;
+   audio(620+level*35,.07);flash();orb.style.display='none';phase='done';
+   const ms=level===1?'Okay.':level===2?'Du bist schnell.':level===3?'Du hast angefangen, zu zweifeln.':level===4?'Jetzt wird es interessant.':level>=7?'Du lernst meine Regeln.':'Gut.';
+   text(ms);setTimeout(next,850);
+ } else {
+   misses++;orb.classList.add('wrong');audio(150,.05);setTimeout(()=>orb.classList.remove('wrong'),120);
+ }
+}
+$('#go').onclick=start;$('#again').onclick=start;
+$('#touch').addEventListener('pointerdown',e=>hit(e.clientX,e.clientY));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&level>=6&&phase!=='idle')text('Du bist wieder da.','Ich habe gewartet.')});
+</script>
+</body></html>
